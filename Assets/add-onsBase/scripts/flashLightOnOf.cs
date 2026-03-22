@@ -12,11 +12,11 @@ public class flashLightOnOf : MonoBehaviour
 
     void Start()
     {
-        // desativa modelo na mão
-        modeloNaMao.SetActive(false);
+        if (modeloNaMao != null) modeloNaMao.SetActive(false);
 
-        // pega o Light automaticamente (caso não tenha setado no Inspector)
-        luzDaLanterna = modeloNaMao.GetComponentInChildren<Light>();
+        // Tenta pegar a luz se não foi arrastada
+        if (luzDaLanterna == null && modeloNaMao != null)
+            luzDaLanterna = modeloNaMao.GetComponentInChildren<Light>();
 
         if (luzDaLanterna != null)
             luzDaLanterna.enabled = false;
@@ -33,19 +33,19 @@ public class flashLightOnOf : MonoBehaviour
         // LIGAR/DESLIGAR COM F
         if (jaPegou && Input.GetKeyDown(KeyCode.F))
         {
-            Debug.Log("F pressionado");
             AlternarLuz();
         }
     }
 
+    // Detecta quando o Raycast do CollectManager está olhando para a lanterna
     void OnMouseOver()
     {
-        if (PlayerCasting.distanceFromTarget < 5 && !jaPegou)
+        // Mudamos de PlayerCasting para CollectManager aqui:
+        if (CollectManager.distanciaDoAlvo < 5 && !jaPegou)
         {
             podePegar = true;
-
-            UIController.actionText = "Flashlight";
-            UIController.commandText = "Pick Up";
+            UIController.actionText = "Lanterna";
+            UIController.commandText = "Pegar [E]";
             UIController.uiActive = true;
         }
     }
@@ -53,46 +53,39 @@ public class flashLightOnOf : MonoBehaviour
     void OnMouseExit()
     {
         podePegar = false;
-        UIController.uiActive = false;
+        // Só desativa a UI se o texto for o da lanterna para não bugar outros itens
+        if (UIController.actionText == "Lanterna")
+        {
+            UIController.uiActive = false;
+        }
     }
 
     void ColetarLanterna()
     {
         jaPegou = true;
-
         UIController.uiActive = false;
 
-        // ativa a lanterna na mão
-        modeloNaMao.SetActive(true);
+        if (modeloNaMao != null) modeloNaMao.SetActive(true);
 
-        // garante que pegou o Light certo
-        luzDaLanterna = modeloNaMao.GetComponentInChildren<Light>();
+        if (luzDaLanterna == null && modeloNaMao != null)
+            luzDaLanterna = modeloNaMao.GetComponentInChildren<Light>();
 
-        if (luzDaLanterna != null)
-            luzDaLanterna.enabled = false;
+        if (emissorSom != null) emissorSom.Play();
 
+        // Em vez de destruir o objeto inteiro (que cancelaria o script), 
+        // vamos apenas sumir com o modelo no chão e o colisor.
+        GetComponent<MeshRenderer>().enabled = false;
+        GetComponent<Collider>().enabled = false;
+        
         Debug.Log("Pegou lanterna 🔦");
-
-        if (emissorSom != null)
-            emissorSom.Play();
-
-        // remove do chão
-        Destroy(gameObject);
     }
 
     void AlternarLuz()
     {
-        if (luzDaLanterna == null)
+        if (luzDaLanterna != null)
         {
-            Debug.Log("❌ Luz não encontrada!");
-            return;
+            luzDaLanterna.enabled = !luzDaLanterna.enabled;
+            if (emissorSom != null) emissorSom.Play();
         }
-
-        luzDaLanterna.enabled = !luzDaLanterna.enabled;
-
-        Debug.Log("Luz agora: " + luzDaLanterna.enabled);
-
-        if (emissorSom != null)
-            emissorSom.Play();
     }
 }

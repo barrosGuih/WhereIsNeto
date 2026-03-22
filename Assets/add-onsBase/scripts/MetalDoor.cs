@@ -5,15 +5,17 @@ using UnityEngine;
 public class MetalDoor : MonoBehaviour
 {
     [SerializeField] bool canOpen;
-    [SerializeField] GameObject thePlayer;
-    [SerializeField] GameObject theCam;
+    [SerializeField] GameObject thePlayer; // Arraste seu Player aqui
+    [SerializeField] GameObject theCam;    // Arraste a Câmera da animação aqui
 
     void Update()
     {
+        // Só permite abrir se estiver perto (canOpen)
         if(canOpen == true)
         {
             if(Input.GetKeyDown(KeyCode.E))
             {
+                canOpen = false; // Evita abrir várias vezes
                 StartCoroutine(OpeningDoor());
             }
         }
@@ -21,35 +23,49 @@ public class MetalDoor : MonoBehaviour
 
    void OnMouseOver()
    {
-        if(PlayerCasting.distanceFromTarget < 5)
+        // Trocamos PlayerCasting.distanceFromTarget por CollectManager.distanciaDoAlvo
+        if(CollectManager.distanciaDoAlvo < 5)
         {
             canOpen = true;
-            UIController.actionText = "Open Door";
-            UIController.commandText = "Open";
+            UIController.actionText = "Porta de Metal";
+            UIController.commandText = "Abrir [E]";
             UIController.uiActive = true;
         }
         else
         {
             canOpen = false;
-            UIController.actionText = "";
-            UIController.commandText = "";
-            UIController.uiActive = false;
+            // Só limpa a UI se ela estiver mostrando o texto desta porta
+            if (UIController.actionText == "Porta de Metal")
+            {
+                UIController.uiActive = false;
+            }
         }
    }
 
    void OnMouseExit()
    {
-        UIController.actionText = "";
-        UIController.commandText = "";
-        UIController.uiActive = false;
+        canOpen = false;
+        if (UIController.actionText == "Porta de Metal")
+        {
+            UIController.uiActive = false;
+        }
    }
 
    IEnumerator OpeningDoor()
    {
-        theCam.SetActive(true);
-        thePlayer.SetActive(false);
+        UIController.uiActive = false;
+        
+        // Desativa o jogador e ativa a câmera da porta
+        if(theCam != null) theCam.SetActive(true);
+        if(thePlayer != null) thePlayer.SetActive(false);
+
         yield return new WaitForSeconds(2);
-        thePlayer.SetActive(true);
-        theCam.SetActive(false);
+
+        // Devolve o controle ao jogador
+        if(thePlayer != null) thePlayer.SetActive(true);
+        if(theCam != null) theCam.SetActive(false);
+        
+        // Opcional: Destruir o script ou o objeto se a porta for sumir
+        // Destroy(gameObject); 
    }
 }
