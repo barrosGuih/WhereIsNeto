@@ -2,11 +2,18 @@ using UnityEngine;
 
 public class DoorSystem : MonoBehaviour
 {
-    public bool trancada = false;
-    public string nomeDaChave = "Chave"; // Digite o nome exato aqui
+    [Header("Configurações de Identidade")]
+    public string nomeDaPorta = "Porta";
+
+    [Header("Configurações de Tranca")]
+    public bool estaTrancada = false;
+    public string nomeChaveNecessaria = "Chave";
+
+    [Header("Configurações de Movimento")]
     public float anguloAbertura = 90f;
-    
-    private bool aberta = false;
+    public float velocidade = 3f;
+
+    private bool estaAberta = false;
     private Quaternion rFechada;
     private Quaternion rAberta;
 
@@ -18,25 +25,36 @@ public class DoorSystem : MonoBehaviour
 
     void Update()
     {
-        Quaternion alvo = aberta ? rAberta : rFechada;
-        transform.localRotation = Quaternion.Slerp(transform.localRotation, alvo, Time.deltaTime * 5f);
+        Quaternion alvo = estaAberta ? rAberta : rFechada;
+        transform.localRotation = Quaternion.Slerp(transform.localRotation, alvo, Time.deltaTime * velocidade);
     }
 
-    public void Interagir()
+    public void TogglePorta()
     {
-        if (trancada)
+        if (estaTrancada)
         {
-            if (InventoryManager.instance.GetItemNaMao() == nomeDaChave)
+            // Verifica se o item na mão é a chave correta
+            if (InventoryManager.instance.GetItemNaMao() == nomeChaveNecessaria)
             {
-                trancada = false;
-                Debug.Log("Porta Destrancada!");
+                estaTrancada = false; // Destranca a porta
+                estaAberta = true;    // Abre a porta
+                
+                // --- AQUI ESTÁ A MUDANÇA ---
+                // Manda o inventário destruir a chave que foi usada
+                InventoryManager.instance.RemoverItemAtual();
+                
+                Debug.Log(nomeDaPorta + " destrancada. Chave consumida!");
             }
             else
             {
-                Debug.Log("Você precisa da " + nomeDaChave);
+                Debug.Log("A " + nomeDaPorta + " está trancada. Você precisa da " + nomeChaveNecessaria);
                 return;
             }
         }
-        aberta = !aberta;
+        else
+        {
+            // Se já estiver destrancada, apenas abre e fecha normal
+            estaAberta = !estaAberta;
+        }
     }
 }

@@ -2,101 +2,121 @@ using UnityEngine;
 
 public class CollectManager : MonoBehaviour
 {
-    [Header("Configurações")]
+    [Header("Configuração de Alcance")]
     public float distanciaInteracao = 4f;
-    public Camera minhaCamera;
+    public static float distanciaDoAlvo; 
 
-    public static float distanciaDoAlvo;
-    private GameObject alvoAtual;
-    private Renderer rendererAlvo; 
-
-    void Start()
-    {
-        if (minhaCamera == null) minhaCamera = Camera.main;
-    }
+    private GameObject objetoAtual;
+    private Renderer rendererAtual;
 
     void Update()
     {
-        Ray ray = minhaCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
-        RaycastHit hit;
+        // Se já estiver lendo uma carta, não faz mais nada
+        if (DocumentManager.instance != null && DocumentManager.instance.lendo) return;
 
-        Debug.DrawRay(ray.origin, ray.direction * distanciaInteracao, Color.red);
+        VerificarOlhar();
+
+        if (Input.GetKeyDown(KeyCode.E))
+        {
+            Interagir();
+        }
+    }
+
+    void VerificarOlhar()
+    {
+        Ray ray = Camera.main.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
+        RaycastHit hit;
 
         if (Physics.Raycast(ray, out hit, distanciaInteracao))
         {
-            distanciaDoAlvo = hit.distance;
+            distanciaDoAlvo = hit.distance; 
             GameObject atingido = hit.collider.gameObject;
 
-            // Se mudou o objeto que estou olhando, limpamos o brilho do anterior
-            if (atingido != alvoAtual)
+            if (atingido != objetoAtual)
             {
-                LimparEfeitoAnterior();
-                alvoAtual = atingido;
-            }
+                LimparEfeito(); // Reseta textos e brilhos antigos
 
-            // --- VERIFICAÇÃO DE SCRIPTS ---
-            ItemColetavel item = atingido.GetComponent<ItemColetavel>();
-            DoorSystem porta = atingido.GetComponent<DoorSystem>();
-            MetalDoor portaMetal = atingido.GetComponent<MetalDoor>();
+                // Tenta achar os scripts (procurando no objeto ou nos pais dele)
+                ItemColetavel item = atingido.GetComponentInParent<ItemColetavel>();
+                DoorSystem porta = atingido.GetComponentInParent<DoorSystem>();
+                Documento nota = atingido.GetComponentInParent<Documento>();
+                MetalDoor portaMetal = atingido.GetComponentInParent<MetalDoor>();
 
-            // --- LÓGICA DO ITEM (COM OUTLINE) ---
-            if (item != null)
-            {
-                // SÓ ATIVA O OUTLINE SE FOR ITEM COLETÁVEL
-                if (rendererAlvo == null)
+                if (item != null || porta != null || nota != null || portaMetal != null)
                 {
-                    rendererAlvo = atingido.GetComponentInChildren<Renderer>();
-                    if (rendererAlvo != null) rendererAlvo.renderingLayerMask = 2; 
+                    objetoAtual = atingido;
+
+                    // --- LÓGICA DO BRILHO (APENAS PARA ITENS) ---
+                    // Se for NOTA (papel), ele NÃO entra aqui, logo não brilha.
+                    if (item != null)
+                    {
+                        rendererAtual = objetoAtual.GetComponentInChildren<Renderer>();
+                        if (rendererAtual != null) rendererAtual.renderingLayerMask = 2;
+                    }
+
+                    // --- TEXTOS DA UI (Funciona para todos, inclusive o papel) ---
+                    if (item != null) {
+                        UIController.actionText = item.nomeDoItem;
+                        UIController.commandText = "Pegar [E]";
+                    }
+                    else if (nota != null) {
+                        UIController.actionText = nota.nomeDoDocumento; // Nome que você deu à carta
+                        UIController.commandText = "Ler [E]";
+                    }
+                    else if (porta != null) {
+                        UIController.actionText = porta.estaTrancada ? "Trancada" : "Porta";
+                        UIController.commandText = "Interagir [E]";
+                    }
+                    else if (portaMetal != null) {
+                        UIController.actionText = "Porta Pesada";
+                        UIController.commandText = "Abrir [E]";
+                    }
+
+                    UIController.uiActive = true;
                 }
-
-                UIController.actionText = item.nomeDoItem;
-                UIController.commandText = "Pegar [E]";
-                if (Input.GetKeyDown(KeyCode.E)) item.Coletar();
-                
-                UIController.uiActive = true;
-            }
-            // --- LÓGICA DA PORTA (SEM OUTLINE) ---
-            else if (porta != null)
-            {
-                LimparEfeitoAnterior(); // Garante que não tenha brilho na porta
-                alvoAtual = atingido; // Mantém a referência para a porta
-
-                UIController.actionText = porta.trancada ? "Porta Trancada" : "Porta";
-                UIController.commandText = "Interagir [E]";
-                if (Input.GetKeyDown(KeyCode.E)) porta.Interagir();
-                
-                UIController.uiActive = true;
-            }
-            else if (portaMetal != null)
-            {
-                LimparEfeitoAnterior();
-                alvoAtual = atingido;
-
-                UIController.actionText = "Porta Pesada";
-                UIController.commandText = "Abrir [E]";
-                UIController.uiActive = true;
-            }
-            else
-            {
-                // Se não for nada interativo, limpa tudo
-                LimparEfeitoAnterior();
             }
         }
         else
         {
             distanciaDoAlvo = distanciaInteracao;
-            LimparEfeitoAnterior();
+            LimparEfeito();
         }
     }
 
-    void LimparEfeitoAnterior()
+    void LimparEfeito()
     {
-        if (rendererAlvo != null)
+        if (objetoAtual != null)
         {
-            rendererAlvo.renderingLayerMask = 1; // Volta ao normal
-            rendererAlvo = null;
+            if (rendererAtual != null) rendererAtual.renderingLayerMask = 1;
+            
+            UIController.uiActive = false;
+            objetoAtual = null;
+            rendererAtual = null;
         }
-        alvoAtual = null;
-        UIController.uiActive = false;
+    }
+
+    void Interagir()
+    {
+        if (objetoAtual == null) return;
+
+        // Importante: Pegar a referência do script novamente na hora do clique
+        ItemColetavel item = objetoAtual.GetComponentInParent<ItemColetavel>();
+        DoorSystem porta = objetoAtual.GetComponentInParent<DoorSystem>();
+        Documento nota = objetoAtual.GetComponentInParent<Documento>();
+
+        if (item != null)
+        {
+            item.Coletar();
+            LimparEfeito();
+        }
+        else if (nota != null)
+        {
+            Debug.Log("Abrindo documento: " + nota.nomeDoDocumento);
+            nota.Ler();
+        }
+        else if (porta != null)
+        {
+            porta.TogglePorta();
+        }
     }
 }
