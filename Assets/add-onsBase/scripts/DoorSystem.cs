@@ -3,7 +3,7 @@ using UnityEngine;
 public class DoorSystem : MonoBehaviour
 {
     [Header("Configurações de Identidade")]
-    public string nomeDaPorta = "Porta";
+    public string nomeDaPorta = "";
 
     [Header("Configurações de Tranca")]
     public bool estaTrancada = false;

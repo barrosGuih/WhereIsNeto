@@ -57,19 +57,19 @@ public class CollectManager : MonoBehaviour
                     // --- TEXTOS DA UI (Funciona para todos, inclusive o papel) ---
                     if (item != null) {
                         UIController.actionText = item.nomeDoItem;
-                        UIController.commandText = "Pegar [E]";
+                        UIController.commandText = "";
                     }
                     else if (nota != null) {
                         UIController.actionText = nota.nomeDoDocumento; // Nome que você deu à carta
-                        UIController.commandText = "Ler [E]";
+                        UIController.commandText = "";
                     }
                     else if (porta != null) {
                         UIController.actionText = porta.estaTrancada ? "Trancada" : "Porta";
-                        UIController.commandText = "Interagir [E]";
+                        UIController.commandText = "";
                     }
                     else if (portaMetal != null) {
-                        UIController.actionText = "Porta Pesada";
-                        UIController.commandText = "Abrir [E]";
+                        UIController.actionText = "";
+                        UIController.commandText = "";
                     }
 
                     UIController.uiActive = true;

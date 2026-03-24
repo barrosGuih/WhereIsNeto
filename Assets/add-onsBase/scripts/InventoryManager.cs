@@ -12,11 +12,15 @@ public class InventoryManager : MonoBehaviour
     [Header("Configuração de 4 Slots")]
     public string[] nomesNosSlots = new string[4]; 
     public RawImage[] iconesUI = new RawImage[4]; 
-    public RawImage[] indicadoresSelecao = new RawImage[4]; // Suas bordas de RawImage
+    public RawImage[] indicadoresSelecao = new RawImage[4]; 
     
-    [Header("Sistema de Lanterna na Mão")]
-    public GameObject modeloLanternaNaMao; // Objeto filho da Camera
-    public string nomeIdentificadorLanterna = "Lanterna";
+    [Header("Modelos na Mão (Filhos da Câmera)")]
+    public GameObject modeloLanternaNaMao; 
+    public GameObject modeloTotemNaMao;
+    
+    [Header("Nomes de Identificação")]
+    public string nomeLanterna = "Lanterna";
+    public string nomeTotem = "Totem";
 
     [Header("Referências")]
     public Transform pontoDeDrop; 
@@ -42,10 +46,22 @@ public class InventoryManager : MonoBehaviour
     public void MudarSlot(int novoIndex)
     {
         slotAtual = novoIndex;
+
         for (int i = 0; i < indicadoresSelecao.Length; i++)
             if (indicadoresSelecao[i] != null) indicadoresSelecao[i].enabled = (i == slotAtual);
 
         AtualizarObjetoNaMao();
+    }
+
+    public void AtualizarObjetoNaMao()
+    {
+        string itemAtivo = GetItemNaMao();
+
+        if (modeloLanternaNaMao != null)
+            modeloLanternaNaMao.SetActive(itemAtivo == nomeLanterna);
+
+        if (modeloTotemNaMao != null)
+            modeloTotemNaMao.SetActive(itemAtivo == nomeTotem);
     }
 
     public bool AdicionarItem(string nome, Sprite icone)
@@ -70,6 +86,22 @@ public class InventoryManager : MonoBehaviour
         return false;
     }
 
+    // --- ESSA É A FUNÇÃO QUE ESTAVA FALTANDO ---
+    public void RemoverItemAtual()
+    {
+        if (string.IsNullOrEmpty(nomesNosSlots[slotAtual])) return;
+
+        Debug.Log("Item consumido: " + nomesNosSlots[slotAtual]);
+
+        nomesNosSlots[slotAtual] = "";
+        if (iconesUI[slotAtual] != null) 
+            iconesUI[slotAtual].enabled = false;
+
+        // Atualiza para esconder o item da mão (lanterna/totem) se for o caso
+        AtualizarObjetoNaMao();
+        AtualizarUI();
+    }
+
     void DroparItemAtual()
     {
         string nomeParaDrop = nomesNosSlots[slotAtual];
@@ -78,51 +110,32 @@ public class InventoryManager : MonoBehaviour
         GameObject prefabParaCriar = todosOsPrefabs.Find(p => p.name == nomeParaDrop);
         if (prefabParaCriar != null)
         {
-            Vector3 pos = pontoDeDrop != null ? pontoDeDrop.position : transform.position + transform.forward * 1.5f;
+            // 1. POSIÇÃO: Sobe o ponto de drop 0.5m para garantir que não nasça DENTRO do chão
+            Vector3 pos;
+            if (pontoDeDrop != null) 
+                pos = pontoDeDrop.position + (Vector3.up * 0.2f); 
+            else 
+                pos = transform.position + (transform.forward * 1.5f) + (Vector3.up * 1.5f);
+
             GameObject novoItem = Instantiate(prefabParaCriar, pos, Random.rotation);
             novoItem.transform.localScale = prefabParaCriar.transform.localScale;
+
             Rigidbody rb = novoItem.GetComponent<Rigidbody>();
-            if (rb != null) {
+            if (rb != null) 
+            {
+                // 2. IMPORTANTE: Reseta velocidades e força colisão contínua
+                rb.isKinematic = false; 
+                rb.velocity = Vector3.zero;
+                
+                // Isso faz o Unity checar a colisão a cada milímetro do movimento
                 rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
-                rb.AddForce(transform.forward * 2f, ForceMode.Impulse);
+
+                // 3. Joga um pouco para frente para não bater no pé do jogador
+                rb.AddForce(transform.forward * 3f, ForceMode.Impulse);
             }
         }
-        LimparSlot(slotAtual);
-    }
-
-    // Adicione esta função dentro do seu InventoryManager.cs
-public void RemoverItemAtual()
-{
-    // Limpa o nome do slot selecionado
-    nomesNosSlots[slotAtual] = "";
-    
-    // Desativa o ícone na UI
-    if (iconesUI[slotAtual] != null) 
-    {
-        iconesUI[slotAtual].enabled = false;
-    }
-
-    // Se o item removido for a lanterna, apaga o modelo da mão
-    AtualizarObjetoNaMao();
-    
-    // Atualiza o restante da UI
-    AtualizarUI();
-    
-    Debug.Log("Item consumido e removido do inventário.");
-}
-
-    void LimparSlot(int i)
-    {
-        nomesNosSlots[i] = "";
-        if (iconesUI[i] != null) iconesUI[i].enabled = false;
-        AtualizarObjetoNaMao();
-        AtualizarUI();
-    }
-
-    public void AtualizarObjetoNaMao()
-    {
-        if (modeloLanternaNaMao != null)
-            modeloLanternaNaMao.SetActive(nomesNosSlots[slotAtual] == nomeIdentificadorLanterna);
+        
+        RemoverItemAtual();
     }
 
     public string GetItemNaMao() { return nomesNosSlots[slotAtual]; }
