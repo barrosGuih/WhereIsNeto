@@ -11,6 +11,7 @@ public class CollectManager : MonoBehaviour
 
     void Update()
     {
+        if (SimpleEmoteManager.instance != null && SimpleEmoteManager.instance.estaDancando) return;
         // Se já estiver lendo uma carta, não faz mais nada
         if (DocumentManager.instance != null && DocumentManager.instance.lendo) return;
 

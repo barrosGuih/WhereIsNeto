@@ -30,7 +30,10 @@ public class InventoryManager : MonoBehaviour
     void Start() { MudarSlot(0); AtualizarUI(); }
 
     void Update()
-    {
+    {   
+
+        if (SimpleEmoteManager.instance != null && SimpleEmoteManager.instance.estaDancando) return;
+
         if (Input.GetKeyDown(KeyCode.Alpha1)) MudarSlot(0);
         if (Input.GetKeyDown(KeyCode.Alpha2)) MudarSlot(1);
         if (Input.GetKeyDown(KeyCode.Alpha3)) MudarSlot(2);
