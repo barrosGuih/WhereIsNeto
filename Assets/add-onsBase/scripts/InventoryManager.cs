@@ -27,8 +27,13 @@ public class InventoryManager : MonoBehaviour
     public Transform pontoDeDrop; 
     public int slotAtual = 0; 
 
+    [Header("Totem")]
+    public string nomeAmuleto = "Amuleto";
+    public float raioBanimento = 15f;
+
     void Awake() { instance = this; }
     void Start() { MudarSlot(0); AtualizarUI(); }
+    
 
     void Update()
     {   
@@ -52,6 +57,14 @@ public class InventoryManager : MonoBehaviour
             if (nomesNosSlots[slotAtual] == nomePilha)
             {
                 UsarPilha();
+            }
+        }
+
+        if (Input.GetMouseButtonDown(0)) 
+        {
+            if (nomesNosSlots[slotAtual] == nomeAmuleto)
+            {
+                UsarAmuleto();
             }
         }
 
@@ -183,4 +196,27 @@ public class InventoryManager : MonoBehaviour
                 iconesUI[i].enabled = !string.IsNullOrEmpty(nomesNosSlots[i]);
         }
     }
+
+    void UsarAmuleto()
+{
+    // Procura o inimigo na cena
+    EnemyAI inimigo = FindObjectOfType<EnemyAI>();
+
+    if (inimigo != null)
+    {
+        float distancia = Vector3.Distance(transform.position, inimigo.transform.position);
+
+        // Só funciona se o monstro estiver por perto
+        if (distancia <= raioBanimento)
+        {
+            inimigo.BanirInimigo(); // Manda o monstro sumir
+            RemoverItemAtual();     // Destrói o amuleto (mesma lógica da pilha)
+            Debug.Log("Amuleto usado com sucesso!");
+        }
+        else
+        {
+            Debug.Log("O monstro está muito longe para ser banido.");
+        }
+    }
+}
 }

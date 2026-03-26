@@ -12,6 +12,7 @@ namespace StarterAssets
 		public Vector2 look;
 		public bool jump;
 		public bool sprint;
+		public bool crouch; // Variável do agachamento
 
 		[Header("Movement Settings")]
 		public bool analogMovement;
@@ -43,8 +44,13 @@ namespace StarterAssets
 		{
 			SprintInput(value.isPressed);
 		}
-#endif
 
+		// --- ADICIONADO AQUI: Isso faz o sistema ler a tecla agachar ---
+		public void OnCrouch(InputValue value)
+		{
+			CrouchInput(value.isPressed);
+		}
+#endif
 
 		public void MoveInput(Vector2 newMoveDirection)
 		{
@@ -66,6 +72,12 @@ namespace StarterAssets
 			sprint = newSprintState;
 		}
 
+		// --- ADICIONADO AQUI ---
+		public void CrouchInput(bool newCrouchState)
+		{
+			crouch = newCrouchState;
+		}
+
 		private void OnApplicationFocus(bool hasFocus)
 		{
 			SetCursorState(cursorLocked);
@@ -76,5 +88,4 @@ namespace StarterAssets
 			Cursor.lockState = newState ? CursorLockMode.Locked : CursorLockMode.None;
 		}
 	}
-	
 }

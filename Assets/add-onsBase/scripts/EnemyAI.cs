@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.AI;
+using StarterAssets; // Namespace necessário para ler os dados do Player
 
 public class EnemyAI : MonoBehaviour
 {
@@ -7,23 +8,26 @@ public class EnemyAI : MonoBehaviour
     public NavMeshAgent agent;
     public Transform player;
     public Animator anim;
+    private ThirdPersonController playerController;
 
-    [Header("Configurações de Visão")]
-    public float raioSentidoCurto = 10f; 
-    public float raioDeteccaoLanterna = 25f; 
-    public float anguloDeCorte = 30f; 
+    [Header("Configurações de Audição")]
+    public float sensibilidadeAuditiva = 1f; // Aumente para um monstro com ouvido apurado
+    public float raioSentidoMínimo = 2.0f;  // Distância onde ele te sente de qualquer jeito (cheiro/presença)
 
-    [Header("Ajustes de Patrulha")]
-    public Transform[] pontosPatrulha;
-    public float tempoEsperaNoPonto = 2f;
-    private int pontoAtual = 0;
-    private float cronometroEspera;
-    private bool esperando = false;
+    [Header("Ajustes de Movimento")]
+    public float velocidadePatrulha = 2.5f;
+    public float velocidadePerseguicao = 6f;
+    public float velocidadeRotacao = 10f; 
 
     [Header("Ajustes de Ataque")]
-    public float raioAtaque = 3.5f;       
-    public float intervaloAtaque = 1.5f; 
-    private float tempoUltimoAtaque;
+    public float raioAtaque = 3.2f;       
+    public float intervaloEntreAtaques = 1.2f; 
+    private float cronometroAtaque;
+
+    [Header("Patrulha")]
+    public Transform[] pontosPatrulha;
+    private int pontoAtual = 0;
+    public GameObject prefabFumaça; 
 
     private enum Estado { Patrulhando, Perseguindo, Atacando }
     [SerializeField] private Estado estadoAtual = Estado.Patrulhando;
@@ -31,13 +35,17 @@ public class EnemyAI : MonoBehaviour
     void Start()
     {
         if (player == null) player = GameObject.FindGameObjectWithTag("Player").transform;
+        
+        // Pega a referência do script de controle do jogador
+        playerController = player.GetComponent<ThirdPersonController>();
+        
         if (anim == null) anim = GetComponent<Animator>();
 
         if (agent != null) 
         {
-            // COLOCAMOS ZERO AQUI para o NavMesh nunca achar que o trabalho acabou
             agent.stoppingDistance = 0f; 
-            agent.acceleration = 15f; 
+            agent.acceleration = 60f; 
+            agent.angularSpeed = 0f; 
         }
 
         estadoAtual = Estado.Patrulhando;
@@ -48,64 +56,101 @@ public class EnemyAI : MonoBehaviour
     {
         if (SimpleEmoteManager.instance != null && SimpleEmoteManager.instance.estaDancando)
         {
-            PararMonstro();
+            PararTotalmente();
             return;
         }
 
         float distancia = Vector3.Distance(player.position, transform.position);
-        bool playerUsandoLanterna = ChecarLanternaDoPlayer();
+        
+        // --- LÓGICA DE AUDIÇÃO ---
+        bool ouviuJogador = ChecarAudição(distancia);
 
-        // --- LÓGICA DE SENSORES (Sempre ativa) ---
-        if (distancia < raioSentidoCurto) 
+        // MÁQUINA DE DECISÃO
+        if (distancia <= raioAtaque) 
         {
-            // Se estiver perto, ele SEMPRE persegue, a menos que já esteja perto o suficiente para bater
-            if (distancia <= raioAtaque) {
-                estadoAtual = Estado.Atacando;
-            } else {
-                estadoAtual = Estado.Perseguindo;
-            }
+            estadoAtual = Estado.Atacando;
         }
-        else if (playerUsandoLanterna && distancia < raioDeteccaoLanterna)
+        else if (ouviuJogador) 
         {
-            if (EstaSendoIluminado()) estadoAtual = Estado.Perseguindo;
+            if (estadoAtual == Estado.Atacando) AbortarAtaque();
+            estadoAtual = Estado.Perseguindo;
+        }
+        else if (estadoAtual == Estado.Perseguindo && !ouviuJogador && distancia > 8f)
+        {
+            // Se ele não ouve mais e o player está longe, volta a patrulhar
+            estadoAtual = Estado.Patrulhando;
+            IrParaProximoPonto();
         }
 
-        // --- MÁQUINA DE ESTADOS ---
+        // EXECUÇÃO DOS ESTADOS
         switch (estadoAtual)
         {
-            case Estado.Patrulhando:
-                Patrulhar();
-                break;
-            case Estado.Perseguindo:
-                Perseguir(distancia);
-                break;
-            case Estado.Atacando:
-                Atacar(distancia);
-                break;
+            case Estado.Patrulhando: Patrulhar(); break;
+            case Estado.Perseguindo: Perseguir(); break;
+            case Estado.Atacando: LógicaAtaque(distancia); break;
         }
 
-        // Sincroniza animação com a velocidade real do corpo
-        if (anim != null && agent != null)
+        anim.SetFloat("Speed", agent.velocity.magnitude);
+    }
+
+    bool ChecarAudição(float distancia)
+    {
+        // Se o player estiver colado, detecta de qualquer jeito
+        if (distancia < raioSentidoMínimo) return true;
+
+        // Se o script do player não for encontrado, usa detecção padrão
+        if (playerController == null) return distancia < 5f;
+
+        // Pega o raio de barulho que o player está emitindo agora
+        // (Certifique-se de que o ThirdPersonController tenha a variável CurrentNoiseRadius)
+        float barulhoDoJogador = playerController.CurrentNoiseRadius;
+
+        // O monstro ouve se a distância dele até o player for menor que o barulho gerado
+        return distancia < (barulhoDoJogador * sensibilidadeAuditiva);
+    }
+
+    void LógicaAtaque(float distancia)
+    {
+        if (distancia > raioAtaque)
         {
-            anim.SetFloat("Speed", agent.velocity.magnitude);
+            AbortarAtaque();
+            return;
         }
+
+        agent.isStopped = true;
+        agent.velocity = Vector3.zero;
+        VirarParaAlvo(player.position);
+
+        if (Time.time >= cronometroAtaque)
+        {
+            anim.SetTrigger("Attack"); 
+            cronometroAtaque = Time.time + intervaloEntreAtaques;
+        }
+    }
+
+    void AbortarAtaque()
+    {
+        agent.isStopped = false;
+        anim.ResetTrigger("Attack"); 
+        anim.CrossFade("Movimentacao", 0.1f); 
+    }
+
+    void Perseguir()
+    {
+        agent.isStopped = false;
+        agent.speed = velocidadePerseguicao;
+        agent.SetDestination(player.position);
+        VirarParaAlvo(agent.steeringTarget);
     }
 
     void Patrulhar()
     {
         agent.isStopped = false;
-        agent.speed = 2.5f;
+        agent.speed = velocidadePatrulha;
+        VirarParaAlvo(agent.steeringTarget);
 
-        if (!agent.pathPending && agent.remainingDistance <= 0.5f)
-        {
-            if (!esperando) { esperando = true; cronometroEspera = tempoEsperaNoPonto; }
-        }
-
-        if (esperando)
-        {
-            cronometroEspera -= Time.deltaTime;
-            if (cronometroEspera <= 0) { esperando = false; IrParaProximoPonto(); }
-        }
+        if (!agent.pathPending && agent.remainingDistance <= 0.8f)
+            IrParaProximoPonto();
     }
 
     void IrParaProximoPonto()
@@ -115,84 +160,44 @@ public class EnemyAI : MonoBehaviour
         pontoAtual = (pontoAtual + 1) % pontosPatrulha.Length;
     }
 
-    void Perseguir(float distancia)
+    void VirarParaAlvo(Vector3 alvo)
     {
-        agent.isStopped = false;
-        agent.speed = 5.5f;
-        agent.SetDestination(player.position);
-
-        // Se o player entrar no raio de ataque, troca de estado imediatamente
-        if (distancia <= raioAtaque)
+        Vector3 direcao = (alvo - transform.position).normalized;
+        if (direcao != Vector3.zero)
         {
-            estadoAtual = Estado.Atacando;
-        }
-
-        if (!ChecarLanternaDoPlayer() && distancia > 15f)
-        {
-            estadoAtual = Estado.Patrulhando;
-            IrParaProximoPonto();
+            Quaternion lookRotation = Quaternion.LookRotation(new Vector3(direcao.x, 0, direcao.z));
+            transform.rotation = Quaternion.Slerp(transform.rotation, lookRotation, Time.deltaTime * velocidadeRotacao);
         }
     }
 
-    void Atacar(float distancia)
-    {
-        // Se o player fugiu e ficou mais longe que o raio de ataque, volta a correr
-        if (distancia > raioAtaque)
-        {
-            estadoAtual = Estado.Perseguindo;
-            return;
-        }
-
-        // Freia o monstro totalmente para ele não "atravessar" o player
-        agent.speed = 0.1f; 
-        agent.velocity = Vector3.zero;
-
-        // OBRIGA o monstro a encarar você, mesmo que você não se mexa
-        Vector3 direcaoOlhar = new Vector3(player.position.x, transform.position.y, player.position.z);
-        transform.LookAt(direcaoOlhar);
-
-        // DISPARA O ATAQUE (Independente da distância ser 0.5 ou 3.0)
-        if (Time.time >= tempoUltimoAtaque + intervaloAtaque)
-        {
-            anim.SetTrigger("Attack"); 
-            tempoUltimoAtaque = Time.time;
-        }
-    }
-
-    void PararMonstro()
+    void PararTotalmente()
     {
         agent.isStopped = true;
         agent.velocity = Vector3.zero;
         anim.SetFloat("Speed", 0);
     }
 
-    bool ChecarLanternaDoPlayer()
+    public void BanirInimigo()
+{
+    // 1. Cria a fumaça na posição atual do monstro
+    if (prefabFumaça != null)
     {
-        if (InventoryManager.instance == null) return false;
-        bool estaComLanternaNaMao = InventoryManager.instance.GetItemNaMao() == "Lanterna";
-        if (estaComLanternaNaMao && InventoryManager.instance.modeloLanternaNaMao != null)
-        {
-            if (InventoryManager.instance.modeloLanternaNaMao.activeSelf)
-            {
-                Light luz = InventoryManager.instance.modeloLanternaNaMao.GetComponentInChildren<Light>();
-                return luz != null && luz.enabled;
-            }
-        }
-        return false;
+        GameObject fumaça = Instantiate(prefabFumaça, transform.position, Quaternion.identity);
+        Destroy(fumaça, 3f); // Remove a fumaça depois de 3 segundos
     }
 
-    bool EstaSendoIluminado()
+    // 2. Escolhe um ponto de patrulha aleatório que esteja longe do player
+    if (pontosPatrulha.Length > 0)
     {
-        Vector3 direcaoParaMonstro = (transform.position - player.position).normalized;
-        float angulo = Vector3.Angle(Camera.main.transform.forward, direcaoParaMonstro);
-        if (angulo < anguloDeCorte)
-        {
-            RaycastHit hit;
-            if (Physics.Raycast(Camera.main.transform.position, direcaoParaMonstro, out hit, raioDeteccaoLanterna))
-            {
-                if (hit.collider.gameObject == this.gameObject || hit.collider.transform.IsChildOf(this.transform)) return true;
-            }
-        }
-        return false;
+        int indiceAleatorio = Random.Range(0, pontosPatrulha.Length);
+        Vector3 novaPosicao = pontosPatrulha[indiceAleatorio].position;
+
+        // 3. Teletransporta o NavMeshAgent (O comando Warp é essencial para NavMesh)
+        agent.Warp(novaPosicao);
+        
+        // 4. Reseta o estado para patrulha
+        estadoAtual = Estado.Patrulhando;
+        Debug.Log("O monstro foi banido para: " + pontosPatrulha[indiceAleatorio].name);
     }
+}
 }

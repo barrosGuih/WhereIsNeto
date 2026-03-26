@@ -4,15 +4,22 @@ public class CollectManager : MonoBehaviour
 {
     [Header("Configuração de Alcance")]
     public float distanciaInteracao = 4f;
-    public static float distanciaDoAlvo; 
+    public Camera minhaCamera; // Certifique-se de que esta variável existe!
+
+    public static float distanciaDoAlvo;
 
     private GameObject objetoAtual;
     private Renderer rendererAtual;
 
+    void Start()
+    {
+        // Se você não arrastar a câmera no Inspector, ele pega a principal automaticamente
+        if (minhaCamera == null) minhaCamera = Camera.main;
+    }
+
     void Update()
     {
-        if (SimpleEmoteManager.instance != null && SimpleEmoteManager.instance.estaDancando) return;
-        // Se já estiver lendo uma carta, não faz mais nada
+        // Se estiver lendo um documento, não faz nada
         if (DocumentManager.instance != null && DocumentManager.instance.lendo) return;
 
         VerificarOlhar();
@@ -25,57 +32,40 @@ public class CollectManager : MonoBehaviour
 
     void VerificarOlhar()
     {
-        Ray ray = Camera.main.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
+        if (minhaCamera == null) return;
+
+        // Raio normal saindo do centro da tela
+        Ray ray = minhaCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
         RaycastHit hit;
+
+        // Desenha o raio original (vermelho) no editor
+        Debug.DrawRay(ray.origin, ray.direction * distanciaInteracao, Color.red);
 
         if (Physics.Raycast(ray, out hit, distanciaInteracao))
         {
-            distanciaDoAlvo = hit.distance; 
+            distanciaDoAlvo = hit.distance;
             GameObject atingido = hit.collider.gameObject;
 
-            if (atingido != objetoAtual)
+            // --- LÓGICA DE REFLEXÃO NO ESPELHO ---
+            if (atingido.CompareTag("Mirror"))
             {
-                LimparEfeito(); // Reseta textos e brilhos antigos
+                // Calcula a direção refletida baseada na "normal" da face do espelho
+                Vector3 direcaoRefletida = Vector3.Reflect(ray.direction, hit.normal);
 
-                // Tenta achar os scripts (procurando no objeto ou nos pais dele)
-                ItemColetavel item = atingido.GetComponentInParent<ItemColetavel>();
-                DoorSystem porta = atingido.GetComponentInParent<DoorSystem>();
-                Documento nota = atingido.GetComponentInParent<Documento>();
-                MetalDoor portaMetal = atingido.GetComponentInParent<MetalDoor>();
-
-                if (item != null || porta != null || nota != null || portaMetal != null)
+                RaycastHit hitReflexo;
+                // Dispara o raio a partir do ponto de impacto no espelho para trás
+                if (Physics.Raycast(hit.point + hit.normal * 0.01f, direcaoRefletida, out hitReflexo, distanciaInteracao))
                 {
-                    objetoAtual = atingido;
-
-                    // --- LÓGICA DO BRILHO (APENAS PARA ITENS) ---
-                    // Se for NOTA (papel), ele NÃO entra aqui, logo não brilha.
-                    if (item != null)
-                    {
-                        rendererAtual = objetoAtual.GetComponentInChildren<Renderer>();
-                        if (rendererAtual != null) rendererAtual.renderingLayerMask = 2;
-                    }
-
-                    // --- TEXTOS DA UI (Funciona para todos, inclusive o papel) ---
-                    if (item != null) {
-                        UIController.actionText = item.nomeDoItem;
-                        UIController.commandText = "";
-                    }
-                    else if (nota != null) {
-                        UIController.actionText = nota.nomeDoDocumento; // Nome que você deu à carta
-                        UIController.commandText = "";
-                    }
-                    else if (porta != null) {
-                        UIController.actionText = porta.estaTrancada ? "Trancada" : "Porta";
-                        UIController.commandText = "";
-                    }
-                    else if (portaMetal != null) {
-                        UIController.actionText = "";
-                        UIController.commandText = "";
-                    }
-
-                    UIController.uiActive = true;
+                    // Desenha o raio refletido (azul) no editor para você testar
+                    Debug.DrawRay(hit.point, direcaoRefletida * distanciaInteracao, Color.blue);
+                    
+                    ProcessarObjeto(hitReflexo.collider.gameObject);
+                    return; 
                 }
             }
+
+            // Se não bateu no espelho, processa o objeto que olhou diretamente
+            ProcessarObjeto(atingido);
         }
         else
         {
@@ -84,12 +74,43 @@ public class CollectManager : MonoBehaviour
         }
     }
 
+    // Função centralizada para decidir o que fazer com o objeto (direto ou refletido)
+    void ProcessarObjeto(GameObject atingido)
+    {
+        if (atingido != objetoAtual)
+        {
+            LimparEfeito();
+
+            ItemColetavel item = atingido.GetComponentInParent<ItemColetavel>();
+            DoorSystem porta = atingido.GetComponentInParent<DoorSystem>();
+            Documento nota = atingido.GetComponentInParent<Documento>();
+
+            if (item != null || porta != null || nota != null)
+            {
+                objetoAtual = atingido;
+
+                // Ativa brilho apenas em Itens e Notas
+                if (item != null || nota != null)
+                {
+                    rendererAtual = objetoAtual.GetComponentInChildren<Renderer>();
+                    if (rendererAtual != null) rendererAtual.renderingLayerMask = 2;
+                }
+
+                // Define Textos
+                if (item != null) { UIController.actionText = item.nomeDoItem; UIController.commandText = "Pegar [E]"; }
+                else if (nota != null) { UIController.actionText = nota.nomeDoDocumento; UIController.commandText = "Ler [E]"; }
+                else if (porta != null) { UIController.actionText = porta.estaTrancada ? "Trancada" : "Porta"; UIController.commandText = "Interagir [E]"; }
+
+                UIController.uiActive = true;
+            }
+        }
+    }
+
     void LimparEfeito()
     {
         if (objetoAtual != null)
         {
             if (rendererAtual != null) rendererAtual.renderingLayerMask = 1;
-            
             UIController.uiActive = false;
             objetoAtual = null;
             rendererAtual = null;
@@ -100,24 +121,12 @@ public class CollectManager : MonoBehaviour
     {
         if (objetoAtual == null) return;
 
-        // Importante: Pegar a referência do script novamente na hora do clique
         ItemColetavel item = objetoAtual.GetComponentInParent<ItemColetavel>();
         DoorSystem porta = objetoAtual.GetComponentInParent<DoorSystem>();
         Documento nota = objetoAtual.GetComponentInParent<Documento>();
 
-        if (item != null)
-        {
-            item.Coletar();
-            LimparEfeito();
-        }
-        else if (nota != null)
-        {
-            Debug.Log("Abrindo documento: " + nota.nomeDoDocumento);
-            nota.Ler();
-        }
-        else if (porta != null)
-        {
-            porta.TogglePorta();
-        }
+        if (item != null) { item.Coletar(); LimparEfeito(); }
+        else if (nota != null) { nota.Ler(); }
+        else if (porta != null) { porta.TogglePorta(); }
     }
 }
