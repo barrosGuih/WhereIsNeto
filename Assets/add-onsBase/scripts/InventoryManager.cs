@@ -21,6 +21,7 @@ public class InventoryManager : MonoBehaviour
     [Header("Nomes de Identificação")]
     public string nomeLanterna = "Lanterna";
     public string nomeTotem = "Totem";
+    public string nomePilha = "Pilha"; 
 
     [Header("Referências")]
     public Transform pontoDeDrop; 
@@ -31,19 +32,55 @@ public class InventoryManager : MonoBehaviour
 
     void Update()
     {   
-
+        // Bloqueia inventário se estiver dançando
         if (SimpleEmoteManager.instance != null && SimpleEmoteManager.instance.estaDancando) return;
 
+        // Seleção de Slots (1-4)
         if (Input.GetKeyDown(KeyCode.Alpha1)) MudarSlot(0);
         if (Input.GetKeyDown(KeyCode.Alpha2)) MudarSlot(1);
         if (Input.GetKeyDown(KeyCode.Alpha3)) MudarSlot(2);
         if (Input.GetKeyDown(KeyCode.Alpha4)) MudarSlot(3);
 
+        // Scroll do Mouse
         float scroll = Input.GetAxis("Mouse ScrollWheel");
         if (scroll > 0f) MudarSlot(slotAtual == 0 ? 3 : slotAtual - 1);
         else if (scroll < 0f) MudarSlot(slotAtual == 3 ? 0 : slotAtual + 1);
 
+        // --- LÓGICA DE USAR A PILHA (Botão Esquerdo do Mouse) ---
+        if (Input.GetMouseButtonDown(0)) 
+        {
+            if (nomesNosSlots[slotAtual] == nomePilha)
+            {
+                UsarPilha();
+            }
+        }
+
+        // Drop com G
         if (Input.GetKeyDown(KeyCode.G)) DroparItemAtual();
+    }
+
+    void UsarPilha()
+    {
+        // Tenta encontrar a lanterna mesmo se ela estiver desativada (na mochila)
+        if (flashLightController.instance == null)
+        {
+            flashLightController.instance = FindObjectOfType<flashLightController>(true);
+        }
+
+        if (flashLightController.instance != null)
+        {
+            // ADICIONA ENERGIA (Ex: 50%)
+            flashLightController.instance.AdicionarEnergia(50f);
+            
+            // REMOVE A PILHA DO INVENTÁRIO
+            RemoverItemAtual();
+            
+            Debug.Log("Energia da lanterna recarregada com sucesso!");
+        }
+        else
+        {
+            Debug.LogError("ERRO: O script flashLightController não foi encontrado na cena!");
+        }
     }
 
     public void MudarSlot(int novoIndex)
@@ -51,7 +88,10 @@ public class InventoryManager : MonoBehaviour
         slotAtual = novoIndex;
 
         for (int i = 0; i < indicadoresSelecao.Length; i++)
-            if (indicadoresSelecao[i] != null) indicadoresSelecao[i].enabled = (i == slotAtual);
+        {
+            if (indicadoresSelecao[i] != null) 
+                indicadoresSelecao[i].enabled = (i == slotAtual);
+        }
 
         AtualizarObjetoNaMao();
     }
@@ -70,10 +110,15 @@ public class InventoryManager : MonoBehaviour
     public bool AdicionarItem(string nome, Sprite icone)
     {
         int index = -1;
+        // Tenta no slot atual se estiver vazio
         if (string.IsNullOrEmpty(nomesNosSlots[slotAtual])) index = slotAtual;
-        else {
-            for (int i = 0; i < nomesNosSlots.Length; i++)
+        else 
+        {
+            // Senão, procura o primeiro vazio
+            for (int i = 0; i < 4; i++)
+            {
                 if (string.IsNullOrEmpty(nomesNosSlots[i])) { index = i; break; }
+            }
         }
 
         if (index != -1)
@@ -89,18 +134,14 @@ public class InventoryManager : MonoBehaviour
         return false;
     }
 
-    // --- ESSA É A FUNÇÃO QUE ESTAVA FALTANDO ---
     public void RemoverItemAtual()
     {
         if (string.IsNullOrEmpty(nomesNosSlots[slotAtual])) return;
-
-        Debug.Log("Item consumido: " + nomesNosSlots[slotAtual]);
 
         nomesNosSlots[slotAtual] = "";
         if (iconesUI[slotAtual] != null) 
             iconesUI[slotAtual].enabled = false;
 
-        // Atualiza para esconder o item da mão (lanterna/totem) se for o caso
         AtualizarObjetoNaMao();
         AtualizarUI();
     }
@@ -113,27 +154,18 @@ public class InventoryManager : MonoBehaviour
         GameObject prefabParaCriar = todosOsPrefabs.Find(p => p.name == nomeParaDrop);
         if (prefabParaCriar != null)
         {
-            // 1. POSIÇÃO: Sobe o ponto de drop 0.5m para garantir que não nasça DENTRO do chão
-            Vector3 pos;
-            if (pontoDeDrop != null) 
-                pos = pontoDeDrop.position + (Vector3.up * 0.2f); 
-            else 
-                pos = transform.position + (transform.forward * 1.5f) + (Vector3.up * 1.5f);
-
+            // Posição de drop um pouco acima para não atravessar o chão
+            Vector3 pos = pontoDeDrop != null ? pontoDeDrop.position : transform.position + transform.forward * 1.5f + Vector3.up * 1f;
+            
             GameObject novoItem = Instantiate(prefabParaCriar, pos, Random.rotation);
             novoItem.transform.localScale = prefabParaCriar.transform.localScale;
 
             Rigidbody rb = novoItem.GetComponent<Rigidbody>();
             if (rb != null) 
             {
-                // 2. IMPORTANTE: Reseta velocidades e força colisão contínua
-                rb.isKinematic = false; 
+                rb.isKinematic = false;
                 rb.velocity = Vector3.zero;
-                
-                // Isso faz o Unity checar a colisão a cada milímetro do movimento
                 rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
-
-                // 3. Joga um pouco para frente para não bater no pé do jogador
                 rb.AddForce(transform.forward * 3f, ForceMode.Impulse);
             }
         }
@@ -146,6 +178,9 @@ public class InventoryManager : MonoBehaviour
     void AtualizarUI()
     {
         for (int i = 0; i < iconesUI.Length; i++)
-            if (iconesUI[i] != null) iconesUI[i].enabled = !string.IsNullOrEmpty(nomesNosSlots[i]);
+        {
+            if (iconesUI[i] != null) 
+                iconesUI[i].enabled = !string.IsNullOrEmpty(nomesNosSlots[i]);
+        }
     }
 }
