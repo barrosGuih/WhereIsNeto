@@ -9,6 +9,7 @@ public class EnemyAI : MonoBehaviour
     public Transform player;
     public Animator anim;
     private ThirdPersonController playerController;
+    public Transform pontoDoRosto;
 
     [Header("Configurações de Audição")]
     public float sensibilidadeAuditiva = 1f; // Aumente para um monstro com ouvido apurado
@@ -109,8 +110,10 @@ public class EnemyAI : MonoBehaviour
         return distancia < (barulhoDoJogador * sensibilidadeAuditiva);
     }
 
+   
     void LógicaAtaque(float distancia)
     {
+        // Se o player fugir enquanto ele tenta atacar
         if (distancia > raioAtaque)
         {
             AbortarAtaque();
@@ -125,6 +128,13 @@ public class EnemyAI : MonoBehaviour
         {
             anim.SetTrigger("Attack"); 
             cronometroAtaque = Time.time + intervaloEntreAtaques;
+
+            // --- NOVIDADE: SE O ATAQUE PEGAR, CHAMA O JUMPSCARE ---
+            // Chamamos o GameManager passando o ponto do rosto para a câmera focar
+            if (GameManager.instance != null)
+            {
+                GameManager.instance.JogadorMorreu(pontoDoRosto);
+            }
         }
     }
 

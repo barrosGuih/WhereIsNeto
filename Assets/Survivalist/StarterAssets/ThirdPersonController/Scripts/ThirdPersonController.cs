@@ -313,6 +313,19 @@ else
                 AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume);
             }
         }
+
+        public void ForceCameraRotation(float yaw, float pitch)
+        {
+            // Atualiza as variáveis internas que o Starter Assets usa para o mouse
+            _cinemachineTargetYaw = yaw;
+            _cinemachineTargetPitch = pitch;
+    
+            // Aplica a rotação no alvo da câmera imediatamente
+            if (CinemachineCameraTarget != null)
+            {
+                CinemachineCameraTarget.transform.rotation = Quaternion.Euler(pitch, yaw, 0.0f);
+            }
+        }
     }
 
 }
