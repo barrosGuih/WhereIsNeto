@@ -3,16 +3,17 @@ using UnityEngine;
 public class Documento : MonoBehaviour
 {
     [Header("Configurações da Nota")]
-    public string nomeDoDocumento = "Nota Velha";
+    public string tituloDaCarta = "Nota 01"; // Nome que aparecerá no botão
     
-    [TextArea(8, 15)] // Cria uma caixa de texto grande no Inspector
-    public string conteudoTexto = "Escreva o texto da carta aqui...";
+    [TextArea(8, 15)]
+    public string conteudoTexto = "Escreva o texto aqui...";
 
     public void Ler()
     {
         if (DocumentManager.instance != null)
         {
-            DocumentManager.instance.AbrirDocumento(conteudoTexto);
+            // Envia o título e o texto para o Gerenciador
+            DocumentManager.instance.AbrirDocumento(tituloDaCarta, conteudoTexto);
         }
     }
 }

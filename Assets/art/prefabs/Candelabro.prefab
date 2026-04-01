@@ -68,7 +68,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   nomeDoItem: 
-  iconeDoItem: {fileID: 0}
+  iconeDoItem: {fileID: 21300000, guid: 8d98d8287b9395d4387aaa8f96a9ff72, type: 3}
 --- !u!1 &3665196185228307014
 GameObject:
   m_ObjectHideFlags: 0

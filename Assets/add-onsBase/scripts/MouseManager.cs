@@ -2,21 +2,30 @@ using UnityEngine;
 
 public class MouseManager : MonoBehaviour
 {
+    public static MouseManager instance;
+
+    void Awake() { instance = this; }
+
     void Start()
     {
-        // Chama a função para esconder o mouse assim que o jogo começa
         TravarMouse();
     }
 
     void Update()
     {
-        // Se você apertar ESC, o mouse aparece (útil para testes)
-        if (Input.GetKeyDown(KeyCode.Escape))
+        // Se o menu de cartas estiver aberto, NÃO trava o mouse de jeito nenhum
+        if (DocumentManager.instance != null && DocumentManager.instance.arquivoAberto) return;
+        
+        // Se estiver apenas lendo a carta, ou jogando normal, mantém o mouse preso
+        if (DocumentManager.instance != null && DocumentManager.instance.lendo) 
         {
-            //DestravarMouse();
+            TravarMouse();
+            return;
         }
 
-        // Se clicar na tela com o jogo rodando, ele esconde de novo
+        if (GameManager.instance != null && GameManager.instance.estaNaCama) return;
+
+        // Se clicar na tela durante o jogo normal, garante que o mouse suma
         if (Input.GetMouseButtonDown(0)) 
         {
             TravarMouse();
@@ -25,17 +34,13 @@ public class MouseManager : MonoBehaviour
 
     public void TravarMouse()
     {
-        // Tranca o mouse no centro da tela
         Cursor.lockState = CursorLockMode.Locked;
-        // Esconde a setinha do mouse
         Cursor.visible = false;
     }
 
     public void DestravarMouse()
     {
-        // Libera o mouse
-        //Cursor.lockState = CursorLockMode.None;
-        // Mostra a setinha
-        //Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 }

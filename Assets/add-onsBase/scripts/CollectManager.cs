@@ -9,7 +9,9 @@ public class CollectManager : MonoBehaviour
 
     private GameObject objetoAtual;
     private Renderer rendererAtual;
-    private CandelabraSpot spotAtual; // Referência específica para o ritual
+    private CandelabraSpot spotAtual; 
+    private SimpleMove movivelAtual;
+    private LockerSystem armarioAtual; // Referência para o armário
 
     void Start()
     {
@@ -71,33 +73,39 @@ public class CollectManager : MonoBehaviour
         Documento nota = alvo.GetComponentInParent<Documento>();
         MetalDoor portaMetal = alvo.GetComponentInParent<MetalDoor>();
         spotAtual = alvo.GetComponentInParent<CandelabraSpot>();
+        movivelAtual = alvo.GetComponentInParent<SimpleMove>();
+        armarioAtual = alvo.GetComponentInParent<LockerSystem>();
 
-        if (item != null || porta != null || nota != null || portaMetal != null || spotAtual != null)
+        // Se encontrou QUALQUER coisa interativa
+        if (item || porta || nota || portaMetal || spotAtual || movivelAtual || armarioAtual)
         {
             objetoAtual = alvo;
-            
+            UIController.uiActive = true; 
+
+            // Ativa o brilho se for item, nota ou ponto de ritual
             if (item != null || nota != null || spotAtual != null)
             {
                 rendererAtual = objetoAtual.GetComponentInChildren<Renderer>();
                 if (rendererAtual != null) rendererAtual.renderingLayerMask = 2;
             }
 
+            // --- DEFINIÇÃO DE TEXTOS ---
             if (item != null) DefinirUI(item.nomeDoItem, "Pegar [E]");
-            else if (nota != null) DefinirUI(nota.nomeDoDocumento, "Ler [E]");
+            else if (nota != null) DefinirUI(nota.tituloDaCarta, "Ler [E]");
             else if (porta != null) DefinirUI(porta.estaTrancada ? "Trancada" : "Porta", "Interagir [E]");
-            else if (portaMetal != null) DefinirUI("Porta Pesada", "Abrir [E]");
-            else if (spotAtual != null) 
+            else if (portaMetal != null) DefinirUI("Porta de Metal", "Abrir [E]");
+            else if (movivelAtual != null) DefinirUI(movivelAtual.nomeObjeto, "Interagir [E]");
+            else if (armarioAtual != null) DefinirUI(armarioAtual.nomeDoArmario, "Abrir [E]");
+            else if (spotAtual != null)
             {
                 string naMao = InventoryManager.instance.GetItemNaMao();
                 if (!spotAtual.jaColocado) {
-                    if(naMao == "Candelabro") spotAtual.SetFantasma(true); // MOSTRA SOMBRA
+                    if(naMao == "Candelabro") spotAtual.SetFantasma(true);
                     DefinirUI("Ponto de Ritual", naMao == "Candelabro" ? "Colocar [E]" : "Precisa de Candelabro");
                 } else if (!spotAtual.estaAceso) {
                     DefinirUI("Candelabro", naMao == "Isqueiro" ? "Acender [E]" : "Precisa de Isqueiro");
                 }
             }
-
-            UIController.uiActive = true;
         }
     }
 
@@ -109,7 +117,7 @@ public class CollectManager : MonoBehaviour
 
     void LimparEfeito()
     {
-        if (spotAtual != null) spotAtual.SetFantasma(false); // ESCONDE SOMBRA
+        if (spotAtual != null) spotAtual.SetFantasma(false);
 
         if (objetoAtual != null)
         {
@@ -118,6 +126,8 @@ public class CollectManager : MonoBehaviour
             objetoAtual = null;
             rendererAtual = null;
             spotAtual = null;
+            movivelAtual = null;
+            armarioAtual = null;
         }
     }
 
@@ -129,10 +139,14 @@ public class CollectManager : MonoBehaviour
         DoorSystem porta = objetoAtual.GetComponentInParent<DoorSystem>();
         Documento nota = objetoAtual.GetComponentInParent<Documento>();
         CandelabraSpot spot = objetoAtual.GetComponentInParent<CandelabraSpot>();
+        SimpleMove movivel = objetoAtual.GetComponentInParent<SimpleMove>();
+        LockerSystem armario = objetoAtual.GetComponentInParent<LockerSystem>();
 
         if (item != null) { item.Coletar(); LimparEfeito(); }
         else if (nota != null) nota.Ler();
         else if (porta != null) porta.TogglePorta();
+        else if (movivel != null) movivel.ToggleAcao();
+        else if (armario != null) armario.TogglePorta(); // CHAMA O NOVO SISTEMA
         else if (spot != null)
         {
             string naMao = InventoryManager.instance.GetItemNaMao();

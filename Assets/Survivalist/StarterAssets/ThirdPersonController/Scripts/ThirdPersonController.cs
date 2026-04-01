@@ -46,8 +46,8 @@ namespace StarterAssets
 
         [Header("Cinemachine")]
         public GameObject CinemachineCameraTarget; // O PlayerCameraRoot
-        public float TopClamp = 70.0f;
-        public float BottomClamp = -30.0f;
+        public float TopClamp = 90.0f;
+        public float BottomClamp = -90.0f;
         public float CameraAngleOverride = 0.0f;
         public bool LockCameraPosition = false;
 
@@ -138,6 +138,12 @@ namespace StarterAssets
             JumpAndGravity();
             GroundedCheck();
             Move();
+
+            if (DocumentManager.instance != null && (DocumentManager.instance.lendo || DocumentManager.instance.arquivoAberto))
+            {
+                _speed = 0;
+                return;
+            }
         }
 
         private void LateUpdate()
