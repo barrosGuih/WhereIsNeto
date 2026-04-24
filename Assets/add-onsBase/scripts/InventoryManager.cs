@@ -17,6 +17,10 @@ public class InventoryManager : MonoBehaviour
     [Header("Modelos na Mão (Filhos da Câmera)")]
     public GameObject modeloLanternaNaMao; 
     public GameObject modeloTotemNaMao;
+
+    [Header("Configuração Inicial")]
+    public bool iniciarComLanterna = true;
+    public Sprite iconeLanternaPadrao;
     
     [Header("Nomes de Identificação")]
     public string nomeLanterna = "Lanterna";
@@ -32,7 +36,15 @@ public class InventoryManager : MonoBehaviour
     public float raioBanimento = 15f;
 
     void Awake() { instance = this; }
-    void Start() { MudarSlot(0); AtualizarUI(); }
+    void Start() 
+    {
+        if(iniciarComLanterna){
+            AdicionarItem(nomeLanterna, iconeLanternaPadrao);
+        }
+        
+        MudarSlot(0);
+        AtualizarUI(); 
+    }
     
 
     void Update()
