@@ -67,7 +67,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c69883c797856614dbcb18d6b6de0e1c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  nomeDoItem: 
+  nomeDoItem: Candelabro
   iconeDoItem: {fileID: 21300000, guid: 8d98d8287b9395d4387aaa8f96a9ff72, type: 3}
 --- !u!1 &3665196185228307014
 GameObject:

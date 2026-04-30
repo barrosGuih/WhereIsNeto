@@ -96,16 +96,29 @@ public class CollectManager : MonoBehaviour
             else if (portaMetal != null) DefinirUI("Porta de Metal", "Abrir [E]");
             else if (movivelAtual != null) DefinirUI(movivelAtual.nomeObjeto, "Interagir [E]");
             else if (armarioAtual != null) DefinirUI(armarioAtual.nomeDoArmario, "Abrir [E]");
-            else if (spotAtual != null)
-            {
-                string naMao = InventoryManager.instance.GetItemNaMao();
-                if (!spotAtual.jaColocado) {
-                    if(naMao == "Candelabro") spotAtual.SetFantasma(true);
-                    DefinirUI("Ponto de Ritual", naMao == "Candelabro" ? "Colocar [E]" : "Precisa de Candelabro");
-                } else if (!spotAtual.estaAceso) {
-                    DefinirUI("Candelabro", naMao == "Isqueiro" ? "Acender [E]" : "Precisa de Isqueiro");
-                }
-            }
+            else if (spotAtual != null) 
+{
+    string naMao = InventoryManager.instance.GetItemNaMao();
+    
+    if (!spotAtual.jaColocado) 
+    {
+        bool temCandelabro = (naMao == "Candelabro");
+        spotAtual.SetFantasma(temCandelabro); 
+        DefinirUI("Ponto de Ritual", temCandelabro ? "Colocar [E]" : "Precisa de Candelabro");
+    } 
+    else // O candelabro já está lá
+    {
+        if (naMao == "Isqueiro" && !spotAtual.estaAceso) 
+        {
+            DefinirUI("Candelabro", "Acender [E]");
+        }
+        else 
+        {
+            // Se não estiver com isqueiro, a opção é retirar
+            DefinirUI("Candelabro", "Retirar [E]");
+        }
+    }
+}
         }
     }
 
@@ -148,10 +161,24 @@ public class CollectManager : MonoBehaviour
         else if (movivel != null) movivel.ToggleAcao();
         else if (armario != null) armario.TogglePorta(); // CHAMA O NOVO SISTEMA
         else if (spot != null)
+{
+    string naMao = InventoryManager.instance.GetItemNaMao();
+    
+    if (!spot.jaColocado && naMao == "Candelabro") 
+    {
+        spot.ColocarCandelabro();
+    }
+    else if (spot.jaColocado)
+    {
+        if (naMao == "Isqueiro" && !spot.estaAceso) 
         {
-            string naMao = InventoryManager.instance.GetItemNaMao();
-            if (!spot.jaColocado && naMao == "Candelabro") spot.ColocarCandelabro();
-            else if (spot.jaColocado && !spot.estaAceso && naMao == "Isqueiro") spot.TentarAcender();
+            spot.TentarAcender();
         }
+        else 
+        {
+            spot.RetirarCandelabro(); // PEGAR DE VOLTA
+        }
+    }
+}
     }
 }
