@@ -1,23 +1,40 @@
 using UnityEngine;
 using StarterAssets; // Para conversar com o ThirdPersonController
+using System.Collections;
+using System.Collections.Generic; // Necessário para usar Listas
+
+
 
 public class SimpleEmoteManager : MonoBehaviour
 {
+
+    // Classe para organizar os dados de cada emote no Inspector
+[System.Serializable]
+public class EmoteData
+{
+    public string nomeDoEmote;      // Apenas para organizar no Unity
+    public KeyCode tecla;           // Tecla que ativa (ex: Alpha6)
+    public string nomeDoTrigger;    // O nome que você criou no Animator (ex: "Dance")
+    public float duracao;           // Quanto tempo dura a animação
+    public AudioSource somDoEmote;  // O áudio que deve tocar
+}
+
     public static SimpleEmoteManager instance;
 
     [Header("Câmeras")]
-    public GameObject cameraPrincipal; // Arraste a Main Camera aqui
-    public GameObject camera3Pessoa;   // Arraste a Camera_3Pessoa aqui
+    public GameObject cameraPrincipal; 
+    public GameObject camera3Pessoa;   
     public Transform pivotEmote;   
-    public AudioSource macarena;    // Arraste o Pivot_Emote aqui
 
     [Header("Referências")]
     public Animator animator;
-    public StarterAssetsInputs inputs; // Script de inputs da Unity
+    public StarterAssetsInputs inputs;
+
+    [Header("Lista de Emotes")]
+    public List<EmoteData> listaDeEmotes; // Aqui você adiciona os 4 emotes no Unity
 
     [Header("Configurações de Giro")]
     public float sensibilidadeMouse = 2f;
-    public float duracaoEmote = 5f;
 
     public bool estaDancando = false;
     private float rotacaoX = 0f;
@@ -27,19 +44,23 @@ public class SimpleEmoteManager : MonoBehaviour
 
     void Update()
     {
-        // Aperta 5 para começar
-        if (Input.GetKeyDown(KeyCode.Alpha5) && !estaDancando)
-        {
-            StartCoroutine(RodarEmote());
-        }
-
-        // Se estiver dançando, controla o giro da câmera manual
+        // Se já estiver dançando, apenas controla a câmera e trava o movimento
         if (estaDancando)
         {
             ControlarCameraLivre();
-            // Trava o movimento do Starter Assets
             inputs.move = Vector2.zero;
             inputs.sprint = false;
+            return;
+        }
+
+        // Percorre a lista para ver se alguma tecla configurada foi pressionada
+        foreach (EmoteData emote in listaDeEmotes)
+        {
+            if (Input.GetKeyDown(emote.tecla))
+            {
+                StartCoroutine(RodarEmote(emote));
+                break; // Para o loop assim que encontrar a tecla certa
+            }
         }
     }
 
@@ -50,32 +71,34 @@ public class SimpleEmoteManager : MonoBehaviour
 
         rotacaoY += mouseX;
         rotacaoX -= mouseY;
-        rotacaoX = Mathf.Clamp(rotacaoX, -20f, 45f); // Limita o ângulo de olhar para cima/baixo
+        rotacaoX = Mathf.Clamp(rotacaoX, -20f, 45f);
 
         pivotEmote.localRotation = Quaternion.Euler(rotacaoX, rotacaoY, 0f);
     }
 
-    System.Collections.IEnumerator RodarEmote()
+    IEnumerator RodarEmote(EmoteData emote)
     {
         estaDancando = true;
 
-        // 1. Troca de câmeras
+        // 1. Troca de câmeras e Som
         cameraPrincipal.SetActive(false);
         camera3Pessoa.SetActive(true);
-        macarena.Play();
+        
+        if (emote.somDoEmote != null) emote.somDoEmote.Play();
 
-        // 2. Toca animação
-        animator.SetTrigger("Dance");
+        // 2. Toca animação específica
+        animator.SetTrigger(emote.nomeDoTrigger);
 
-        // 3. Espera o tempo da dança
-        yield return new WaitForSeconds(duracaoEmote);
+        // 3. Espera o tempo definido para esse emote
+        yield return new WaitForSeconds(emote.duracao);
 
         // 4. Volta ao normal
         camera3Pessoa.SetActive(false);
         cameraPrincipal.SetActive(true);
-        macarena.Stop();
         
-        // Reseta rotação do pivot para a próxima vez
+        if (emote.somDoEmote != null) emote.somDoEmote.Stop();
+        
+        // Reseta rotação do pivot
         pivotEmote.localRotation = Quaternion.identity;
         rotacaoX = 0; rotacaoY = 0;
 

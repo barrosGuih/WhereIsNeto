@@ -11,6 +11,7 @@ public class LobbyInteraction : MonoBehaviour
     [Header("Referências da UI")]
     public GameObject grupoBolinhaVazia;
     public GameObject grupoBolinhaPreenchida;
+    public GameObject startGame;
     
     [Header("Ação")]
     public UnityEngine.Events.UnityEvent acaoAoInteragir;
@@ -26,6 +27,7 @@ public class LobbyInteraction : MonoBehaviour
         // Garante que comecem escondidos
         grupoBolinhaVazia.SetActive(false);
         grupoBolinhaPreenchida.SetActive(false);
+        startGame.SetActive(false);
     }
 
     void Update()
@@ -40,6 +42,7 @@ public class LobbyInteraction : MonoBehaviour
             // Muito perto: Mostra preenchida
             grupoBolinhaVazia.SetActive(false);
             grupoBolinhaPreenchida.SetActive(true);
+            startGame.SetActive(true);
 
             // Se apertar o botão de interação
             if (Input.GetKeyDown(KeyCode.E))
@@ -52,12 +55,14 @@ public class LobbyInteraction : MonoBehaviour
             // Distância média: Mostra apenas o contorno
             grupoBolinhaVazia.SetActive(true);
             grupoBolinhaPreenchida.SetActive(false);
+            startGame.SetActive(false);
         }
         else
         {
             // Longe demais: Esconde tudo
             grupoBolinhaVazia.SetActive(false);
             grupoBolinhaPreenchida.SetActive(false);
+            startGame.SetActive(false);
         }
 
         // 2. Fazer a bolinha sempre olhar para o jogador (Billboard)
