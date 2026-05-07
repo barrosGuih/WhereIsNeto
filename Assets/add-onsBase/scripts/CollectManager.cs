@@ -90,12 +90,12 @@ public class CollectManager : MonoBehaviour
             }
 
             // --- DEFINIÇÃO DE TEXTOS ---
-            if (item != null) DefinirUI(item.nomeDoItem, "Pegar [E]");
-            else if (nota != null) DefinirUI(nota.tituloDaCarta, "Ler [E]");
-            else if (porta != null) DefinirUI(porta.estaTrancada ? "Trancada" : "Porta", "Interagir [E]");
-            else if (portaMetal != null) DefinirUI("Porta de Metal", "Abrir [E]");
-            else if (movivelAtual != null) DefinirUI(movivelAtual.nomeObjeto, "Interagir [E]");
-            else if (armarioAtual != null) DefinirUI(armarioAtual.nomeDoArmario, "Abrir [E]");
+            if (item != null) DefinirUI(item.nomeDoItem, "");
+            else if (nota != null) DefinirUI(nota.tituloDaCarta, "");
+            else if (porta != null) DefinirUI(porta.estaTrancada ? "" : "", "");
+            else if (portaMetal != null) DefinirUI("Porta de Metal", "");
+            else if (movivelAtual != null) DefinirUI(movivelAtual.nomeObjeto, "");
+            else if (armarioAtual != null) DefinirUI(armarioAtual.nomeDoArmario, "");
             else if (spotAtual != null) 
 {
     string naMao = InventoryManager.instance.GetItemNaMao();
@@ -154,6 +154,7 @@ public class CollectManager : MonoBehaviour
         CandelabraSpot spot = objetoAtual.GetComponentInParent<CandelabraSpot>();
         SimpleMove movivel = objetoAtual.GetComponentInParent<SimpleMove>();
         LockerSystem armario = objetoAtual.GetComponentInParent<LockerSystem>();
+        
 
         if (item != null) { item.Coletar(); LimparEfeito(); }
         else if (nota != null) nota.Ler();
